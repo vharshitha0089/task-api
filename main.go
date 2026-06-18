@@ -1,20 +1,30 @@
 package main
 
 import (
-	"net/http"
+	"fmt"
+
+	"github.com/gin-gonic/gin"
+	//"github.com/gorilla/mux"
 
 	"github.com/vharshitha0089/task-api/handlers"
+	"github.com/vharshitha0089/task-api/middleware"
+	"github.com/vharshitha0089/task-api/store"
 )
 
 func main() {
+	//	r := mux.NewRouter()
+	store.InitDB()
+	r := gin.Default() //it adds two middlewares also logger and recover if i want only one use gin.new
+	r.Use(middleware.Logger())
 
-	mux := http.NewServeMux()
+	r.Use(middleware.Auth())
+	r.GET("/tasks", handlers.GetTasks)
+	r.GET("/tasks/:id", handlers.GetTaskByID)
+	r.POST("/tasks", handlers.CreateTask)
+	r.PUT("/tasks/:id", handlers.UpdateTask)
+	r.DELETE("/tasks/:id", handlers.DeleteTask)
 
-	mux.HandleFunc("GET /tasks", handlers.GetTasks)
-	mux.HandleFunc("GET /tasks/{id}", handlers.GetTaskByID)
-	mux.HandleFunc("POST /tasks", handlers.CreateTask)
-	mux.HandleFunc("PUT /tasks/{id}", handlers.UpdateTask)
-	mux.HandleFunc("DELETE /tasks/{id}", handlers.DeleteTask)
+	fmt.Println("Server running on port 8080")
 
-	http.ListenAndServe(":8080", mux)
+	r.Run(":8080")
 }

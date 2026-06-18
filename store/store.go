@@ -6,63 +6,123 @@ import (
 	"github.com/vharshitha0089/task-api/models"
 )
 
-var Tasks []models.Task
 var NextID = 1
 
 func GetAll() []models.Task {
-	return Tasks
+	rows, err := DB.Query("SELECT * FROM tasks")
+	if err != nil {
+		return nil
+	}
+	defer rows.Close()
+
+	var tasks []models.Task
+
+	for rows.Next() {
+		var task models.Task
+
+		err := rows.Scan(
+			&task.ID,
+			&task.Title,
+			&task.Description,
+			&task.Status,
+			&task.CreatedAt,
+			&task.UpdatedAt,
+		)
+
+		if err != nil {
+			continue
+		}
+
+		tasks = append(tasks, task)
+	}
+
+	return tasks
 }
 
 func GetByID(id string) (*models.Task, bool) {
-	for i := range Tasks {
-		if Tasks[i].ID == id {
-			return &Tasks[i], true
-		}
+	var task models.Task
+
+	err := DB.QueryRow(
+		"SELECT * FROM tasks WHERE id = ?",
+		id,
+	).Scan(
+		&task.ID,
+		&task.Title,
+		&task.Description,
+		&task.Status,
+		&task.CreatedAt,
+		&task.UpdatedAt,
+	)
+
+	if err != nil {
+		return nil, false
 	}
-	return nil, false
+
+	return &task, true
 }
 
 func Add(task models.Task) models.Task {
 	task.ID = strconv.Itoa(NextID)
 	NextID++
 
-	Tasks = append(Tasks, task)
-	return task
+	_, err := DB.Exec(
+		`INSERT INTO tasks
+		(id, title, description, status, created_at, updated_at)
+		VALUES (?, ?, ?, ?, ?, ?)`,
+		task.ID,
+		task.Title,
+		task.Description,
+		task.Status,
+		task.CreatedAt,
+		task.UpdatedAt,
+	)
 
+	if err != nil {
+		return models.Task{}
+	}
+
+	return task
 }
 
 func Update(id string, updated models.Task) (*models.Task, bool) {
-	for i := range Tasks {
-		if Tasks[i].ID == id {
 
-			if updated.Title != "" {
-				Tasks[i].Title = updated.Title
-			}
-
-			if updated.Description != "" {
-				Tasks[i].Description = updated.Description
-			}
-
-			if updated.Status != "" {
-				Tasks[i].Status = updated.Status
-			}
-
-			return &Tasks[i], true
-		}
+	_, found := GetByID(id)
+	if !found {
+		return nil, false
 	}
 
-	return nil, false
+	_, err := DB.Exec(
+		`UPDATE tasks
+		SET title = ?, description = ?, status = ?, updated_at = ?
+		WHERE id = ?`,
+		updated.Title,
+		updated.Description,
+		updated.Status,
+		updated.UpdatedAt,
+		id,
+	)
 
+	if err != nil {
+		return nil, false
+	}
+
+	return GetByID(id)
 }
 
 func Delete(id string) bool {
-	for i := range Tasks {
-		if Tasks[i].ID == id {
-			Tasks = append(Tasks[:i], Tasks[i+1:]...)
-			return true
-		}
+	result, err := DB.Exec(
+		"DELETE FROM tasks WHERE id = ?",
+		id,
+	)
+
+	if err != nil {
+		return false
 	}
 
-	return false
+	rowsAffected, err := result.RowsAffected()
+	if err != nil {
+		return false
+	}
 
+	return rowsAffected > 0
 }
