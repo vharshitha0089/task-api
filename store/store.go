@@ -1,17 +1,31 @@
 package store
 
 import (
+	"database/sql"
+	"fmt"
 	"strconv"
 
 	"github.com/vharshitha0089/task-api/models"
 )
 
+type Store struct {
+	db *sql.DB
+}
+
+func New(db *sql.DB) *Store {
+	return &Store{
+		db: db,
+	}
+}
+
 var NextID = 1
 
-func GetAll() []models.Task {
-	rows, err := DB.Query("SELECT * FROM tasks")
+func (s *Store) GetAll() []models.Task {
+	rows, err := s.db.Query(
+		"SELECT id, title, description, status, created_at, updated_at FROM tasks",
+	)
 	if err != nil {
-		return nil
+		return []models.Task{}
 	}
 	defer rows.Close()
 
@@ -36,14 +50,18 @@ func GetAll() []models.Task {
 		tasks = append(tasks, task)
 	}
 
+	if tasks == nil {
+		return []models.Task{}
+	}
+
 	return tasks
 }
 
-func GetByID(id string) (*models.Task, bool) {
+func (s *Store) GetByID(id string) (*models.Task, bool) {
 	var task models.Task
 
-	err := DB.QueryRow(
-		"SELECT * FROM tasks WHERE id = ?",
+	err := s.db.QueryRow(
+		"SELECT id, title, description, status, created_at, updated_at FROM tasks WHERE id=?",
 		id,
 	).Scan(
 		&task.ID,
@@ -60,12 +78,13 @@ func GetByID(id string) (*models.Task, bool) {
 
 	return &task, true
 }
-
-func Add(task models.Task) models.Task {
+func (s *Store) Add(task models.Task) models.Task {
 	task.ID = strconv.Itoa(NextID)
 	NextID++
 
-	_, err := DB.Exec(
+	fmt.Println("Task before insert:", task)
+
+	_, err := s.db.Exec(
 		`INSERT INTO tasks
 		(id, title, description, status, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?)`,
@@ -78,27 +97,42 @@ func Add(task models.Task) models.Task {
 	)
 
 	if err != nil {
+		fmt.Println("INSERT ERROR:", err)
 		return models.Task{}
 	}
 
+	fmt.Println("Insert successful")
+
 	return task
 }
-
-func Update(id string, updated models.Task) (*models.Task, bool) {
-
-	_, found := GetByID(id)
+func (s *Store) Update(id string, updated models.Task) (*models.Task, bool) {
+	existing, found := s.GetByID(id)
 	if !found {
 		return nil, false
 	}
 
-	_, err := DB.Exec(
+	if updated.Title != "" {
+		existing.Title = updated.Title
+	}
+
+	if updated.Description != "" {
+		existing.Description = updated.Description
+	}
+
+	if updated.Status != "" {
+		existing.Status = updated.Status
+	}
+
+	existing.UpdatedAt = updated.UpdatedAt
+
+	_, err := s.db.Exec(
 		`UPDATE tasks
-		SET title = ?, description = ?, status = ?, updated_at = ?
-		WHERE id = ?`,
-		updated.Title,
-		updated.Description,
-		updated.Status,
-		updated.UpdatedAt,
+		SET title=?, description=?, status=?, updated_at=?
+		WHERE id=?`,
+		existing.Title,
+		existing.Description,
+		existing.Status,
+		existing.UpdatedAt,
 		id,
 	)
 
@@ -106,12 +140,12 @@ func Update(id string, updated models.Task) (*models.Task, bool) {
 		return nil, false
 	}
 
-	return GetByID(id)
+	return existing, true
 }
 
-func Delete(id string) bool {
-	result, err := DB.Exec(
-		"DELETE FROM tasks WHERE id = ?",
+func (s *Store) Delete(id string) bool {
+	result, err := s.db.Exec(
+		"DELETE FROM tasks WHERE id=?",
 		id,
 	)
 

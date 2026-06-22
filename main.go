@@ -2,27 +2,34 @@ package main
 
 import (
 	"fmt"
+	"log"
 
 	"github.com/gin-gonic/gin"
-	//"github.com/gorilla/mux"
-
+	"github.com/vharshitha0089/task-api/db"
 	"github.com/vharshitha0089/task-api/handlers"
 	"github.com/vharshitha0089/task-api/middleware"
 	"github.com/vharshitha0089/task-api/store"
 )
 
 func main() {
-	//	r := mux.NewRouter()
-	store.InitDB()
-	r := gin.Default() //it adds two middlewares also logger and recover if i want only one use gin.new
-	r.Use(middleware.Logger())
+	database, err := db.InitDB("tasks.db")
+	if err != nil {
+		log.Fatal(err)
+	}
 
+	taskStore := store.New(database)
+	taskHandler := handlers.New(taskStore)
+
+	r := gin.Default()
+
+	r.Use(middleware.Logger())
 	r.Use(middleware.Auth())
-	r.GET("/tasks", handlers.GetTasks)
-	r.GET("/tasks/:id", handlers.GetTaskByID)
-	r.POST("/tasks", handlers.CreateTask)
-	r.PUT("/tasks/:id", handlers.UpdateTask)
-	r.DELETE("/tasks/:id", handlers.DeleteTask)
+
+	r.GET("/tasks", taskHandler.GetTasks)
+	r.GET("/tasks/:id", taskHandler.GetTaskByID)
+	r.POST("/tasks", taskHandler.CreateTask)
+	r.PUT("/tasks/:id", taskHandler.UpdateTask)
+	r.DELETE("/tasks/:id", taskHandler.DeleteTask)
 
 	fmt.Println("Server running on port 8080")
 

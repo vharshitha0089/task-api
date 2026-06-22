@@ -1,35 +1,31 @@
-package store
+package db
 
 import (
 	"database/sql"
-	"log"
 
 	_ "modernc.org/sqlite"
 )
 
-var DB *sql.DB
-
-func InitDB() {
-	var err error
-
-	DB, err = sql.Open("sqlite", "./tasks.db")
+func InitDB(path string) (*sql.DB, error) {
+	db, err := sql.Open("sqlite", path)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
 
-	createTable := `
+	_, err = db.Exec(`
 	CREATE TABLE IF NOT EXISTS tasks (
 		id TEXT PRIMARY KEY,
-		title TEXT,
+		title TEXT NOT NULL,
 		description TEXT,
 		status TEXT,
 		created_at TEXT,
 		updated_at TEXT
-	);
-	`
+	)
+	`)
 
-	_, err = DB.Exec(createTable)
 	if err != nil {
-		log.Fatal(err)
+		return nil, err
 	}
+
+	return db, nil
 }
